@@ -77,9 +77,8 @@ TABLES = {
 }
 
 def get_conn():
-    print("=== MENCOBA KONEK ===")
     conn = pymysql.connect(**DB_CONFIG)
-    print("[OK] Koneksi MySQL berhasil")
+    print("[OK] MySQL Connection Succeeded")
     return conn
 
 def create_table(conn, query):
@@ -116,15 +115,13 @@ def ingestion(conn, table_name, sheet_name=None, file_path=None, source="excel")
         print(f"An unexpected error occured: {e}")
 
 def run():
-    print("=== MASUK RUN ===")
     try:
         conn = get_conn()
-        print("[OK] Koneksi MySQL berhasil")
+        print("[OK] MySQL Connection Succeeded")
     except Exception as e:
-        print(f"[ERROR] Gagal konek MySQL: {e}")
+        print(f"[ERROR] Failed to connect MySQL: {e}")
         return
 
-    print("=== MULAI LOOP TABLES ===")
     for table_name, config in TABLES.items():
         print(f"[...] Processing {table_name}")
         create_table(conn, config["query"])
@@ -136,7 +133,7 @@ def run():
                   )
     
     conn.close()
-    print("[DONE] All Table is ingested")
+    print("[DONE] All Raw Data is ingested")
 
 if __name__ == "__main__":
     run()

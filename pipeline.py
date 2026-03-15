@@ -12,7 +12,7 @@ import datamart2
 def run_pipeline():
     try:
         print(f"\n{'='*50}")
-        print(f"[{datetime.now()}] Pipeline mulai...")
+        print(f"[{datetime.now()}] Pipeline starts...")
         print(f"{'='*50}")
 
         print("\n--- Job: Ingestion ---")
@@ -29,13 +29,11 @@ def run_pipeline():
     except Exception as e:
         print(f"An error occured: {e}")
 
-# jalankan sekali langsung saat script distart
 print("=== Running pipeline===")
 run_pipeline()
 
-# baru scheduler mulai jalan
 scheduler = BlockingScheduler()
 scheduler.add_job(run_pipeline, 'cron', hour=8, minute=0)
 
-print("Scheduler jalan... tekan Ctrl+C untuk stop")
+print("Scheduler is running...")
 scheduler.start()

@@ -57,15 +57,15 @@ def upload(conn):
 
     conn.commit()
     cursor.close()
-    print(f"[OK] {len(df)} baris metadata berhasil diupload ke {TABLE_NAME}")
+    print(f"[OK] {len(df)} rows metadata succedeed to upload in {TABLE_NAME}")
 
 def run():
-    print("[...] Connecting ke MySQL")
+    print("[...] Connecting to MySQL")
     conn = get_conn()
     create_table(conn)
     upload(conn)
     conn.close()
-    print("[DONE] Upload metadata selesai")
+    print("[DONE] Upload metadata")
 
 if __name__ == "__main__":
     run()

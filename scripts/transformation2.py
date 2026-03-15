@@ -4,9 +4,6 @@ import pymysql
 from datetime import datetime
 from dateutil import parser as dateutil_parser
 
-# =====================
-# CONFIG
-# =====================
 DB_CONFIG = {
     "host": "localhost",
     "port": 3307,
@@ -16,20 +13,15 @@ DB_CONFIG = {
     "connect_timeout": 10
 }
 
-# =====================
-# CONNECTION
-# =====================
 def get_conn():
     return pymysql.connect(**DB_CONFIG)
 
 def get_data(conn, table_name):
     df = pd.read_sql(f"SELECT * FROM {table_name}", conn)
-    print(f"[OK] {len(df)} rows dari {table_name}")
+    print(f"[OK] {len(df)} rows from {table_name}")
     return df
 
-# =====================
-# CUSTOM FUNCTIONS
-# =====================
+#custom functions untuk standarisasi dan cleansing
 def clean(val):
     if val is None:
         return None
@@ -89,9 +81,6 @@ CUSTOM_FUNCTIONS = {
     "standardize_price": standardize_price,
 }
 
-# =====================
-# DATATYPE MAPPING
-# =====================
 DATATYPE_MAPPING = {
     "varchar":  "VARCHAR({length})",
     "int":      "INT",
@@ -104,9 +93,7 @@ DATATYPE_MAPPING = {
     "bit":      "TINYINT(1)",
 }
 
-# =====================
-# CREATE TABLE
-# =====================
+
 def create_destination_table(conn, dest_table, metadata):
     col_definitions = []
     for _, row in metadata.iterrows():
@@ -129,11 +116,9 @@ def create_destination_table(conn, dest_table, metadata):
     cursor.close()
     print(f"[OK] Tabel {dest_table} siap")
 
-# =====================
-# MAPPING & TRANSFORM
-# =====================
+
 def mapping_and_transform(df_source, metadata):
-    # rename source columns ke destination columns
+    #mapping nama kolom as is menjadi to be sesuai metadata
     rename_map = dict(zip(metadata["SourceColumn"], metadata["DestinationColumn"]))
     df = df_source.rename(columns=rename_map)
 
@@ -143,7 +128,6 @@ def mapping_and_transform(df_source, metadata):
         func_name  = row["CustomFunction"]
         dtype      = str(row["DestinationDataType"]).lower()
 
-        # apply custom function kalau ada
         if func_name and pd.notna(func_name) and func_name.strip() in CUSTOM_FUNCTIONS:
             print(f"[...] Applying {func_name} on {dest_col}")
             df = CUSTOM_FUNCTIONS[func_name.strip()](df, dest_col)
@@ -152,15 +136,11 @@ def mapping_and_transform(df_source, metadata):
         elif dtype == "varchar":
             df[dest_col] = df[dest_col].apply(clean)
 
-    # pilih hanya kolom destination sesuai metadata
     dest_cols = metadata["DestinationColumn"].tolist()
     df = df[[col for col in dest_cols if col in df.columns]]
 
     return df
 
-# =====================
-# LOAD KE MYSQL
-# =====================
 def load_to_mysql(conn, dest_table, df, metadata, load_type="FULL"):
     dest_cols = metadata["DestinationColumn"].tolist()
     dest_cols = [col for col in dest_cols if col in df.columns]
@@ -185,16 +165,13 @@ def load_to_mysql(conn, dest_table, df, metadata, load_type="FULL"):
 
     conn.commit()
     cursor.close()
-    print(f"[OK] {inserted} baris berhasil diload ke {dest_table}")
+    print(f"[OK] {inserted} rows succedeed load in {dest_table}")
 
-# =====================
-# MAIN FLOW
-# =====================
 def run(source_object, destination_object, load_type="FULL"):
     conn = get_conn()
     print(f"\n=== {source_object} -> {destination_object} (LoadType: {load_type}) ===")
 
-    # 1. ambil metadata
+    # ambil metadata
     metadata = pd.read_sql(f"""
         SELECT SourceColumn, DestinationColumn, DestinationDataType, Length, CustomFunction
         FROM TBL_Metadata_System
@@ -202,23 +179,23 @@ def run(source_object, destination_object, load_type="FULL"):
         AND   DestinationObjectName = '{destination_object}'
         ORDER BY DestinationColumn
     """, conn)
-    print(f"[OK] {len(metadata)} kolom dari metadata")
+    print(f"[OK] {len(metadata)} columns from metadata")
 
-    # 2. ambil data raw
+    # ambil data raw dari manual file csv/excel
     df_source = get_data(conn, source_object)
 
-    # 3. create destination table kalau belum ada
+    # buat table hasil transformasi jika belum ada
     create_destination_table(conn, destination_object, metadata)
 
-    # 4. mapping & transform
+    # mapping & transofrm
     df_transformed = mapping_and_transform(df_source, metadata)
-    print(f"[OK] Transformasi selesai - shape: {df_transformed.shape}")
+    print(f"[OK] transformation is done - shape: {df_transformed.shape}")
 
-    # 5. load ke destination
+    # dump ke target table
     load_to_mysql(conn, destination_object, df_transformed, metadata, load_type)
 
     conn.close()
-    print(f"[DONE] {destination_object} selesai\n")
+    print(f"[DONE] {destination_object} done\n")
 
 def run_all(load_type="FULL"):
     conn = get_conn()
@@ -228,7 +205,7 @@ def run_all(load_type="FULL"):
     """, conn)
     conn.close()
 
-    print(f"[INFO] {len(mappings)} tabel akan ditransformasi")
+    print(f"[INFO] {len(mappings)} table will be transformed")
     for _, row in mappings.iterrows():
         run(row["SourceObjectName"], row["DestinationObjectName"], load_type)
 
